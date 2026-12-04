@@ -1,15 +1,15 @@
-# Django API server
+# FastAPI server
 
-Run these commands from `artifacts/api-server-python` with Python 3.10–3.14.
+Run these commands from `artifacts/api-server-python` with Python 3.10 or newer.
 
 ```bash
 python -m pip install -r requirements.txt
-python manage.py runserver 0.0.0.0:3001
+python -m uvicorn src.app:app --host 0.0.0.0 --port 3001 --reload
 ```
 
-Django serves the dashboard at `http://localhost:3001`. The Vite development server also works with this backend on port 3001. The app keeps its state in the browser and has no database setup or migrations.
+FastAPI serves the dashboard at `http://localhost:3001`. The Vite development server proxies requests to the same port. The app keeps its state in the browser and has no database migrations.
 
-For optional AI chat, copy `.env.example` to `.env` and set `GROQ_API_KEY`. Set `APP_ENV=development` to enable local debug pages.
+For optional AI chat, copy `.env.example` to `.env` and set `GROQ_API_KEY`. Set `APP_ENV=development` to enable local debug tracebacks.
 
 ## API
 
@@ -21,19 +21,17 @@ For optional AI chat, copy `.env.example` to `.env` and set `GROQ_API_KEY`. Set 
 
 ## Production
 
-Set `APP_ENV=production`, provide a stable `DJANGO_SECRET_KEY`, and set `DJANGO_ALLOWED_HOSTS` to a comma-separated list of deployment hostnames. Loopback and the hostname supplied by Render in `RENDER_EXTERNAL_HOSTNAME` are included automatically.
-
-Run Gunicorn from this directory on the production host.
+Run Uvicorn from this directory. On Render, use this as the web service's **Start Command**, replacing the previous Django or Gunicorn WSGI command. Use `python -m pip install -r requirements.txt` as the **Build Command** if the service root is this directory. Keep the sibling `sales-ai` directory in the deployment so the dashboard and sample CSV are available.
 
 ```bash
-gunicorn --bind "0.0.0.0:${PORT:-3001}" wsgi:application
+python -m uvicorn src.app:app --host 0.0.0.0 --port "${PORT:-3001}"
 ```
 
-Existing Gunicorn commands targeting `wsgi:app` are also supported. Deploy the sibling `sales-ai` directory alongside the backend so the dashboard and sample CSV remain available.
+Set `APP_ENV=production`. The Render hostname from `RENDER_EXTERNAL_HOSTNAME` is allowed automatically. Set `ALLOWED_HOSTS` to a comma-separated list for additional domains. Existing `DJANGO_ALLOWED_HOSTS` values are accepted when `ALLOWED_HOSTS` is unset. Keep the existing Groq environment variables.
 
 ## Tests
 
 ```bash
-python manage.py check
-python manage.py test
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -v
 ```
