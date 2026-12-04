@@ -2,19 +2,24 @@ from pathlib import Path
 import csv
 import io
 import json
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, SimpleTestCase, override_settings
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from starlette.formparsers import MultiPartParser
 
 from src.analyzer import parse_rows
+from src.app import app
 
 
-class AnalysisWorkflowTests(SimpleTestCase):
+class AnalysisWorkflowTests(unittest.TestCase):
     def setUp(self):
-        self.client = Client(enforce_csrf_checks=True)
+        self.client = TestClient(app, base_url='http://localhost')
+        self.addCleanup(self.client.close)
         self.sample = (Path(__file__).parent.parent / 'sales-ai/public/sample.csv').read_bytes()
 
     def upload(self, content):
-        return self.client.post('/api/analyze', {'file': SimpleUploadedFile('sales.csv', content)})
+        return self.client.post('/api/analyze', files={'file': ('sales.csv', content, 'text/csv')})
 
     def test_upload_matches_engine(self):
         rows, warnings = parse_rows(csv.DictReader(io.StringIO(self.sample.decode())))
@@ -29,13 +34,19 @@ class AnalysisWorkflowTests(SimpleTestCase):
     def test_bom_upload(self):
         self.assertEqual(self.upload(b'\xef\xbb\xbf' + self.sample).json(), self.upload(self.sample).json())
 
-    @override_settings(FILE_UPLOAD_MAX_MEMORY_SIZE=0)
+    @patch.object(MultiPartParser, 'spool_max_size', 1)
     def test_disk_backed_upload(self):
         response = self.upload(self.sample)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()['success'])
 
     def test_bad_uploads(self):
+        response = self.client.post('/api/analyze')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'error': 'No file uploaded. Please attach a CSV file.'})
+        response = self.client.post('/api/analyze', headers={'Content-Type': 'multipart/form-data'})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'error': 'Invalid file upload.'})
         for content in (b'', b'date,product\n2024-01-01,A', b'\xff\xfe'):
             with self.subTest(content=content):
                 self.assertEqual(self.upload(content).status_code, 400)
@@ -51,16 +62,14 @@ class AnalysisWorkflowTests(SimpleTestCase):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
-                try:
-                    content = b''.join(response.streaming_content)
-                    if path == '/app.js':
-                        self.assertIn(b'function uploadAndAnalyze', content)
-                    if path == '/sample.csv':
-                        self.assertEqual(content, self.sample)
-                finally:
-                    response.close()
+                if path == '/app.js':
+                    self.assertIn(b'function uploadAndAnalyze', response.content)
+                if path == '/sample.csv':
+                    self.assertEqual(response.content, self.sample)
 
         self.assertEqual(self.client.get('/api/healthz').json(), {'status': 'ok'})
+        self.assertEqual(self.client.head('/api/healthz').status_code, 200)
+        self.assertEqual(self.client.get('/missing-page').content, self.client.get('/').content)
 
     def test_upload_preflight(self):
         response = self.client.options(

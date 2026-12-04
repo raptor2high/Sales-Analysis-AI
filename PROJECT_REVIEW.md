@@ -31,10 +31,10 @@ One local synthetic 20,000-row repeated-date run measured 0.313s before versus 0
 - JavaScript syntax, production Vite build, TypeScript check, and git whitespace checks passed. Build and TypeScript were invoked directly through installed CLIs because this environment's pnpm 11 wrapper tries to rewrite build-approval configuration on script execution. No dependency policy changes are retained.
 - Browser layout and live deployed Render behavior have not been re-tested for this refactor. No deployment or push was performed.
 
-Commands after installing requirements and frontend dependencies:
+Commands after installing `artifacts/api-server-python/requirements-dev.txt` and frontend dependencies:
 
 ```text
-python artifacts/api-server-python/manage.py test artifacts/api-server-python
+python -m unittest discover -s artifacts/api-server-python -p 'test_*.py'
 node --test artifacts/sales-ai/test_workflow.cjs
 pnpm build
 pnpm typecheck

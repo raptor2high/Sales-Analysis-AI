@@ -15,15 +15,12 @@ Sales-Analysis-AI/
 │   │   ├── vite.config.ts      # Dev server + API proxy
 │   │   └── package.json
 │   │
-│   └── api-server-python/      # Backend (Python / Django)
+│   └── api-server-python/      # Backend (Python / FastAPI)
 │       ├── src/
-│       │   ├── settings.py     # Django settings
-│       │   ├── urls.py         # API and dashboard URLs
-│       │   ├── routes.py       # API views
+│       │   ├── app.py          # ASGI app, middleware, and dashboard files
+│       │   ├── routes.py       # API endpoints
 │       │   ├── analyzer.py     # Sales analysis engine
 │       │   └── logger.py       # Logging configuration
-│       ├── manage.py           # Development and test commands
-│       ├── wsgi.py             # Production WSGI entry point
 │       ├── requirements.txt
 │       └── .env.example
 │
@@ -38,7 +35,7 @@ Sales-Analysis-AI/
 ```bash
 cd artifacts/api-server-python
 python -m pip install -r requirements.txt
-python manage.py runserver 0.0.0.0:3001
+python -m uvicorn src.app:app --host 0.0.0.0 --port 3001 --reload
 # → Server starts on http://localhost:3001
 ```
 
@@ -61,7 +58,7 @@ Open `http://localhost:5173`, upload a CSV with these columns:
 
 Or download the sample CSV from the landing page.
 
-You can also open `http://localhost:3001` to use the dashboard directly through Django.
+You can also open `http://localhost:3001` to use the dashboard directly through FastAPI.
 
 ## Features
 
@@ -93,7 +90,7 @@ cp .env.example .env
 ## Tech Stack
 
 - **Frontend**: Vanilla HTML/CSS/JS, Chart.js, Tailwind (CDN), Font Awesome
-- **Backend**: Django 5.2 LTS, Python 3.10–3.14
+- **Backend**: FastAPI, Uvicorn, Python 3.10+
 - **AI**: Groq API (GPT-OSS 20B) via OpenAI-compatible client
 - **Dev Server**: Vite (proxy + hot reload)
 
@@ -101,11 +98,10 @@ cp .env.example .env
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `PORT` | `3001` | Port used by the documented Gunicorn command |
-| `APP_ENV` | `production` | Set to `development` for local Django debug pages |
+| `PORT` | `3001` | Port used by the production start command |
+| `APP_ENV` | `production` | Set to `development` for local debug tracebacks |
 | `LOG_LEVEL` | `INFO` | Logging verbosity |
-| `DJANGO_ALLOWED_HOSTS` | Localhost and the managed Render hostname, when present | Add comma-separated hostnames for other domains or local network access |
-| `DJANGO_SECRET_KEY` | Random per process | Set a stable secret in production |
+| `ALLOWED_HOSTS` | Loopback and the Render service hostname | Add comma-separated hostnames for other domains or local network access |
 | `GROQ_API_KEY` | — | Required for AI chat feature |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq chat model |
 

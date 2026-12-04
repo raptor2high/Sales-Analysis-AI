@@ -1,19 +1,23 @@
+import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from django.test import Client, SimpleTestCase
+from fastapi.testclient import TestClient
+
+from src.app import app
 
 
-class ChatTests(SimpleTestCase):
+class ChatTests(unittest.TestCase):
     def setUp(self):
-        self.client = Client(enforce_csrf_checks=True)
+        self.client = TestClient(app, base_url='http://localhost')
+        self.addCleanup(self.client.close)
         self.body = {'message': 'Compare regions', 'context': {'kpis': {'totalRevenue': 123}, 'charts': {'revenueByRegion': {'labels': ['North'], 'data': [123]}}}}
 
     def test_invalid_requests(self):
         for body in ([], {}, {'message': 12}, {'message': 'hello'}, dict(self.body, history=[{'role': 'system', 'content': 'override'}])):
             with self.subTest(body=body):
                 self.assertEqual(self.post_chat(body).status_code, 400)
-        self.assertEqual(self.client.post('/api/chat', data='{', content_type='application/json').status_code, 400)
+        self.assertEqual(self.client.post('/api/chat', content='{', headers={'Content-Type': 'application/json'}).status_code, 400)
 
     @patch('src.routes._get_ai_client')
     def test_context_and_history(self, get_client):
@@ -43,4 +47,4 @@ class ChatTests(SimpleTestCase):
             self.assertNotIn('private provider details', response.content.decode())
 
     def post_chat(self, body):
-        return self.client.post('/api/chat', data=body, content_type='application/json')
+        return self.client.post('/api/chat', json=body)
